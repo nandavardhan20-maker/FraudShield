@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FraudShield — Detection Console</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #080b0f;
+  --surface:  #0d1117;
+  --panel:    #111820;
+  --border:   #1e2d3d;
+  --border2:  #243447;
+  --text:     #c9d8e8;
+  --muted:    #4a6278;
+  --accent:   #00d4ff;
+  --accent2:  #0099cc;
+  --danger:   #ff4757;
+  --danger2:  #cc2233;
+  --warn:     #ffa502;
+  --safe:     #2ed573;
+  --safe2:    #1ab55a;
+  --mono:     'JetBrains Mono', monospace;
+  --display:  'Syne', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* grid bg texture */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── HEADER ── */
+header {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 32px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(8,11,15,0.95);
+  backdrop-filter: blur(10px);
+}
+
+.logo {
+  display: flex; align-items: center; gap: 12px;
+}
+.logo-icon {
+  width: 36px; height: 36px;
+  border: 1.5px solid var(--accent);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  box-shadow: 0 0 12px rgba(0,212,255,0.2), inset 0 0 12px rgba(0,212,255,0.05);
+}
+.logo-icon::before {
+  content: '';
+  position: absolute; inset: 3px;
+  border: 1px solid rgba(0,212,255,0.3);
+  border-radius: 3px;
+}
+.logo-icon svg { width: 16px; height: 16px; fill: var(--accent); }
+.logo-name {
+  font-family: var(--display);
+  font-size: 18px; font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.logo-name span { color: var(--accent); }
+.logo-sub { font-size: 10px; color: var(--muted); letter-spacing: .15em; text-transform: uppercase; margin-top: 1px; }
+
+.header-right { display: flex; align-items: center; gap: 20px; }
+.status-dot {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--muted); letter-spacing: .05em;
+}
+.dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--muted);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+.dot.online { background: var(--safe); box-shadow: 0 0 6px var(--safe2); }
+.dot.offline { background: var(--danger); box-shadow: 0 0 6px var(--danger2); animation: none; }
+@keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+.clock { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ── LAYOUT ── */
+.shell {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 0;
+  min-height: calc(100vh - 69px);
+}
+
+/* ── STAT STRIP ── */
+.stat-strip {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+.stat {
+  padding: 16px 24px;
+  border-right: 1px solid var(--border);
+  position: relative; overflow: hidden;
+}
+.stat:last-child { border-right: none; }
+.stat::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2px; background: var(--accent);
+  transform: scaleX(0); transform-origin: left;
+  transition: transform .4s ease;
+}
+.stat.updated::after { transform: scaleX(1); }
+.stat-label { font-size: 10px; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+.stat-val { font-family: var(--display); font-size: 26px; font-weight: 800; color: #fff; line-height: 1; }
+.stat-val.danger { color: var(--danger); }
+.stat-val.safe   { color: var(--safe);   }
+.stat-val.warn   { color: var(--warn);   }
+.stat-sub { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+/* ── FORM PANEL ── */
+.form-panel {
+  border-right: 1px solid var(--border);
+  padding: 24px;
+  overflow-y: auto;
+  max-height: calc(100vh - 69px - 73px);
+}
+
+.panel-label {
+  font-size: 10px; letter-spacing: .15em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.panel-label::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+.field-group {
+  margin-bottom: 6px;
+}
+.field-group label {
+  font-size: 10px; color: var(--muted); letter-spacing: .08em;
+  display: block; margin-bottom: 3px;
+}
+.field-group input {
+  width: 100%; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 4px;
+  color: var(--text); font-family: var(--mono); font-size: 12px;
+  padding: 7px 10px;
+  transition: border-color .15s, box-shadow .15s;
+  outline: none;
+}
+.field-group input:focus {
+  border-color: var(--accent2);
+  box-shadow: 0 0 0 2px rgba(0,212,255,0.08);
+}
+.field-group input::placeholder { color: var(--muted); opacity: .6; }
+
+.fields-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.field-wide { grid-column: 1 / -1; }
+
+.section-head {
+  font-size: 10px; color: var(--accent); letter-spacing: .12em;
+  text-transform: uppercase; margin: 14px 0 8px;
+  padding-left: 8px; border-left: 2px solid var(--accent);
+}
+
+.btn-predict {
+  width: 100%; margin-top: 18px;
+  background: var(--accent);
+  color: #000; font-family: var(--mono); font-size: 12px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase;
+  border: none; border-radius: 4px; padding: 12px;
+  cursor: pointer; transition: all .2s;
+  position: relative; overflow: hidden;
+}
+.btn-predict:hover { background: #33ddff; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,212,255,0.3); }
+.btn-predict:active { transform: translateY(0); }
+.btn-predict:disabled { background: var(--border2); color: var(--muted); cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-predict .spinner {
+  display: inline-block; width: 12px; height: 12px;
+  border: 2px solid rgba(0,0,0,.3); border-top-color: #000;
+  border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.btn-clear {
+  width: 100%; margin-top: 8px;
+  background: transparent; border: 1px solid var(--border2);
+  color: var(--muted); font-family: var(--mono); font-size: 11px;
+  letter-spacing: .08em; text-transform: uppercase;
+  border-radius: 4px; padding: 8px; cursor: pointer; transition: all .2s;
+}
+
+/* ── CSV PASTE BOX ── */
+.csv-paste-wrap {
+  margin-bottom: 18px;
+}
+.csv-paste-label {
+  font-size: 10px; color: var(--muted); letter-spacing: .12em;
+  text-transform: uppercase; margin-bottom: 6px;
+  display: flex; align-items: center; gap: 8px;
+}
+.csv-paste-label::after { content:''; flex:1; height:1px; background:var(--border); }
+.csv-hint {
+  font-size: 10px; color: var(--muted); margin-bottom: 6px; line-height: 1.6;
+}
+.csv-hint code {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 3px; padding: 1px 5px; font-size: 10px; color: var(--accent);
+}
+.csv-textarea {
+  width: 100%; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 4px;
+  color: var(--text); font-family: var(--mono); font-size: 11px;
+  padding: 8px 10px; resize: vertical; min-height: 54px; max-height: 120px;
+  outline: none; transition: border-color .15s, box-shadow .15s;
+  line-height: 1.5;
+}
+.csv-textarea:focus { border-color: var(--accent2); box-shadow: 0 0 0 2px rgba(0,212,255,0.08); }
+.csv-textarea::placeholder { color: var(--muted); opacity: .5; }
+.csv-actions { display: flex; gap: 6px; margin-top: 6px; }
+.btn-csv-fill {
+  flex: 1; background: rgba(0,212,255,0.08);
+  border: 1px solid var(--accent2); border-radius: 4px;
+  color: var(--accent); font-family: var(--mono); font-size: 11px;
+  font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  padding: 7px; cursor: pointer; transition: all .15s;
+}
+.btn-csv-fill:hover { background: rgba(0,212,255,0.16); }
+.csv-status {
+  font-size: 10px; padding: 5px 8px; border-radius: 3px;
+  display: none; align-items: center; gap: 5px; margin-top: 5px;
+}
+.csv-status.ok    { display:flex; color: var(--safe);   background: rgba(46,213,115,0.08); border:1px solid rgba(46,213,115,0.2); }
+.csv-status.error { display:flex; color: var(--danger); background: rgba(255,71,87,0.08);  border:1px solid rgba(255,71,87,0.2);  }
+.btn-clear:hover { border-color: var(--muted); color: var(--text); }
+
+.examples-strip {
+  margin-bottom: 16px;
+}
+.examples-label {
+  font-size: 10px; color: var(--muted); letter-spacing: .12em;
+  text-transform: uppercase; margin-bottom: 8px;
+}
+.example-btns { display: flex; flex-direction: column; gap: 6px; }
+.btn-example {
+  width: 100%; background: var(--surface);
+  border: 1px solid var(--border2); border-radius: 4px;
+  color: var(--text); font-family: var(--mono); font-size: 11px;
+  padding: 9px 12px; cursor: pointer; text-align: left;
+  transition: all .15s; display: flex; align-items: center; gap: 10px;
+}
+.btn-example:hover { border-color: var(--accent2); color: #fff; }
+.btn-example .ex-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.btn-example .ex-dot.fraud { background: var(--danger); box-shadow: 0 0 5px var(--danger2); }
+.btn-example .ex-dot.safe  { background: var(--safe);   box-shadow: 0 0 5px var(--safe2);   }
+.btn-example .ex-name { flex: 1; font-weight: 500; }
+.btn-example .ex-meta { font-size: 10px; color: var(--muted); }
+
+/* ── RIGHT PANEL ── */
+.right-panel {
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+/* Result area */
+.result-area {
+  padding: 24px;
+  border-bottom: 1px solid var(--border);
+  min-height: 220px;
+  display: flex; flex-direction: column; justify-content: center;
+}
+
+.result-idle {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; color: var(--muted); text-align: center;
+  opacity: .5;
+}
+.result-idle svg { width: 40px; height: 40px; opacity: .3; }
+
+.result-card { display: none; }
+.result-card.show { display: block; animation: fade-up .35s ease; }
+@keyframes fade-up { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+.verdict {
+  display: flex; align-items: flex-start; gap: 20px;
+  margin-bottom: 16px;
+}
+.verdict-badge {
+  padding: 8px 18px; border-radius: 4px; font-weight: 700;
+  font-size: 13px; letter-spacing: .1em; text-transform: uppercase;
+  border: 1.5px solid; flex-shrink: 0;
+}
+.verdict-badge.fraud { color: var(--danger); border-color: var(--danger); background: rgba(255,71,87,0.08); }
+.verdict-badge.safe  { color: var(--safe);   border-color: var(--safe);   background: rgba(46,213,115,0.08); }
+
+.verdict-meta { flex: 1; }
+.verdict-prob {
+  font-family: var(--display); font-size: 42px; font-weight: 800;
+  line-height: 1; margin-bottom: 4px;
+}
+.verdict-prob.fraud { color: var(--danger); }
+.verdict-prob.safe  { color: var(--safe);   }
+.verdict-desc { font-size: 11px; color: var(--muted); letter-spacing: .05em; }
+
+.risk-bar-wrap { margin-bottom: 16px; }
+.risk-bar-label { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 10px; color: var(--muted); letter-spacing: .08em; }
+.risk-bar-track {
+  height: 6px; background: var(--surface); border-radius: 3px;
+  border: 1px solid var(--border); overflow: hidden;
+}
+.risk-bar-fill {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--safe), var(--warn) 50%, var(--danger));
+  transition: width .6s cubic-bezier(.34,1.56,.64,1);
+  transform-origin: left;
+}
+.risk-bar-cursor {
+  position: relative; height: 6px; margin-top: -6px;
+}
+.risk-bar-cursor::after {
+  content: '';
+  position: absolute; top: -3px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--bg);
+  transform: translateX(-50%);
+  transition: left .6s cubic-bezier(.34,1.56,.64,1);
+  box-shadow: 0 0 6px rgba(255,255,255,.4);
+}
+
+.meta-row {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 10px;
+}
+.meta-item {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; padding: 10px 12px;
+}
+.meta-item-label { font-size: 9px; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
+.meta-item-val { font-size: 14px; font-weight: 700; color: #fff; }
+
+/* ── HISTORY ── */
+.history-area {
+  flex: 1; overflow-y: auto;
+  padding: 0 24px 24px;
+}
+
+.history-header {
+  padding: 14px 0 10px;
+  font-size: 10px; color: var(--muted); letter-spacing: .12em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+}
+.history-count {
+  background: var(--border2); color: var(--text);
+  border-radius: 99px; padding: 1px 7px; font-size: 10px;
+}
+
+.history-empty { color: var(--muted); opacity: .5; padding: 20px 0; text-align: center; font-size: 11px; }
+
+.h-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; margin-bottom: 5px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; cursor: pointer; transition: border-color .15s;
+  animation: slide-in .2s ease;
+}
+@keyframes slide-in { from { opacity:0; transform:translateX(-6px); } to { opacity:1; transform:translateX(0); } }
+.h-item:hover { border-color: var(--border2); }
+.h-item.fraud { border-left: 2px solid var(--danger); }
+.h-item.safe  { border-left: 2px solid var(--safe);   }
+
+.h-badge {
+  font-size: 9px; font-weight: 700; letter-spacing: .08em;
+  padding: 2px 7px; border-radius: 3px; flex-shrink: 0;
+}
+.h-badge.fraud { color: var(--danger); background: rgba(255,71,87,.12); }
+.h-badge.safe  { color: var(--safe);   background: rgba(46,213,115,.12); }
+
+.h-prob { font-size: 13px; font-weight: 700; min-width: 48px; }
+.h-prob.fraud { color: var(--danger); }
+.h-prob.safe  { color: var(--safe); }
+.h-amount { flex: 1; color: var(--muted); font-size: 11px; }
+.h-time { font-size: 10px; color: var(--muted); flex-shrink: 0; }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 16 16"><path d="M8 1L1 4v4c0 3.5 2.8 6.7 7 7.9 4.2-1.2 7-4.4 7-7.9V4L8 1z"/></svg>
+    </div>
+    <div>
+      <div class="logo-name">Fraud<span>Shield</span></div>
+      <div class="logo-sub">Detection Console v1.0</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-dot">
+      <div class="dot" id="status-dot"></div>
+      <span id="status-text">connecting...</span>
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- MAIN SHELL -->
+<div class="shell">
+
+  <!-- STAT STRIP -->
+  <div class="stat-strip">
+    <div class="stat" id="stat-total">
+      <div class="stat-label">Total Analyzed</div>
+      <div class="stat-val" id="sv-total">0</div>
+      <div class="stat-sub">transactions</div>
+    </div>
+    <div class="stat" id="stat-fraud">
+      <div class="stat-label">Fraud Detected</div>
+      <div class="stat-val danger" id="sv-fraud">0</div>
+      <div class="stat-sub">flagged transactions</div>
+    </div>
+    <div class="stat" id="stat-safe">
+      <div class="stat-label">Legitimate</div>
+      <div class="stat-val safe" id="sv-safe">0</div>
+      <div class="stat-sub">cleared transactions</div>
+    </div>
+    <div class="stat" id="stat-rate">
+      <div class="stat-label">Fraud Rate</div>
+      <div class="stat-val warn" id="sv-rate">—</div>
+      <div class="stat-sub">of session total</div>
+    </div>
+  </div>
+
+  <!-- FORM PANEL -->
+  <div class="form-panel">
+    <div class="panel-label">Transaction Input</div>
+
+    <!-- CSV Paste Box -->
+    <div class="csv-paste-wrap">
+      <div class="csv-paste-label">Paste CSV Row</div>
+      <div class="csv-hint">
+        Copy any row from your <code>creditcard.csv</code> and paste it below.<br>
+        Format: <code>Time, V1, V2, ..., V28, Amount, Class</code> &nbsp;— Class column is ignored.
+      </div>
+      <textarea class="csv-textarea" id="csv-input"
+        placeholder="406,-1.3598071,-0.0727812,2.5363467,1.3781553,...,149.62,0"></textarea>
+      <div class="csv-actions">
+        <button class="btn-csv-fill" onclick="fillFromCSV()">⬇ Fill Fields from CSV</button>
+      </div>
+      <div class="csv-status" id="csv-status"></div>
+    </div>
+
+    <!-- Example loader -->
+    <div class="examples-strip">
+      <div class="examples-label">Quick Load Examples</div>
+      <div class="example-btns">
+        <button class="btn-example" onclick="loadExample('legit1')">
+          <span class="ex-dot safe"></span>
+          <span class="ex-name">Legitimate — Normal purchase</span>
+          <span class="ex-meta">$149.62</span>
+        </button>
+        <button class="btn-example" onclick="loadExample('legit2')">
+          <span class="ex-dot safe"></span>
+          <span class="ex-name">Legitimate — Small transaction</span>
+          <span class="ex-meta">$2.99</span>
+        </button>
+        <button class="btn-example" onclick="loadExample('fraud1')">
+          <span class="ex-dot fraud"></span>
+          <span class="ex-name">Fraud — Low-value probe</span>
+          <span class="ex-meta">$2.69</span>
+        </button>
+        <button class="btn-example" onclick="loadExample('fraud2')">
+          <span class="ex-dot fraud"></span>
+          <span class="ex-name">Fraud — High-value attack</span>
+          <span class="ex-meta">$358.00</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="fields-grid">
+      <div class="field-group field-wide">
+        <div class="section-head">Primary Fields</div>
+      </div>
+      <div class="field-group field-wide">
+        <label>Time (seconds from first transaction)</label>
+        <input type="number" step="any" id="f-Time" placeholder="e.g. 406" value=""/>
+      </div>
+      <div class="field-group field-wide">
+        <label>Amount ($)</label>
+        <input type="number" step="any" id="f-Amount" placeholder="e.g. 149.62" value=""/>
+      </div>
+
+      <div class="field-group field-wide">
+        <div class="section-head">PCA Components V1–V14</div>
+      </div>
+      <div class="field-group"><label>V1</label><input type="number" step="any" id="f-V1" placeholder="0.0"/></div>
+      <div class="field-group"><label>V2</label><input type="number" step="any" id="f-V2" placeholder="0.0"/></div>
+      <div class="field-group"><label>V3</label><input type="number" step="any" id="f-V3" placeholder="0.0"/></div>
+      <div class="field-group"><label>V4</label><input type="number" step="any" id="f-V4" placeholder="0.0"/></div>
+      <div class="field-group"><label>V5</label><input type="number" step="any" id="f-V5" placeholder="0.0"/></div>
+      <div class="field-group"><label>V6</label><input type="number" step="any" id="f-V6" placeholder="0.0"/></div>
+      <div class="field-group"><label>V7</label><input type="number" step="any" id="f-V7" placeholder="0.0"/></div>
+      <div class="field-group"><label>V8</label><input type="number" step="any" id="f-V8" placeholder="0.0"/></div>
+      <div class="field-group"><label>V9</label><input type="number" step="any" id="f-V9" placeholder="0.0"/></div>
+      <div class="field-group"><label>V10</label><input type="number" step="any" id="f-V10" placeholder="0.0"/></div>
+      <div class="field-group"><label>V11</label><input type="number" step="any" id="f-V11" placeholder="0.0"/></div>
+      <div class="field-group"><label>V12</label><input type="number" step="any" id="f-V12" placeholder="0.0"/></div>
+      <div class="field-group"><label>V13</label><input type="number" step="any" id="f-V13" placeholder="0.0"/></div>
+      <div class="field-group"><label>V14</label><input type="number" step="any" id="f-V14" placeholder="0.0"/></div>
+
+      <div class="field-group field-wide">
+        <div class="section-head">PCA Components V15–V28</div>
+      </div>
+      <div class="field-group"><label>V15</label><input type="number" step="any" id="f-V15" placeholder="0.0"/></div>
+      <div class="field-group"><label>V16</label><input type="number" step="any" id="f-V16" placeholder="0.0"/></div>
+      <div class="field-group"><label>V17</label><input type="number" step="any" id="f-V17" placeholder="0.0"/></div>
+      <div class="field-group"><label>V18</label><input type="number" step="any" id="f-V18" placeholder="0.0"/></div>
+      <div class="field-group"><label>V19</label><input type="number" step="any" id="f-V19" placeholder="0.0"/></div>
+      <div class="field-group"><label>V20</label><input type="number" step="any" id="f-V20" placeholder="0.0"/></div>
+      <div class="field-group"><label>V21</label><input type="number" step="any" id="f-V21" placeholder="0.0"/></div>
+      <div class="field-group"><label>V22</label><input type="number" step="any" id="f-V22" placeholder="0.0"/></div>
+      <div class="field-group"><label>V23</label><input type="number" step="any" id="f-V23" placeholder="0.0"/></div>
+      <div class="field-group"><label>V24</label><input type="number" step="any" id="f-V24" placeholder="0.0"/></div>
+      <div class="field-group"><label>V25</label><input type="number" step="any" id="f-V25" placeholder="0.0"/></div>
+      <div class="field-group"><label>V26</label><input type="number" step="any" id="f-V26" placeholder="0.0"/></div>
+      <div class="field-group"><label>V27</label><input type="number" step="any" id="f-V27" placeholder="0.0"/></div>
+      <div class="field-group"><label>V28</label><input type="number" step="any" id="f-V28" placeholder="0.0"/></div>
+    </div>
+
+    <button class="btn-predict" id="predict-btn" onclick="runPrediction()">
+      ▶ &nbsp;Run Analysis
+    </button>
+    <button class="btn-clear" onclick="clearForm()">Clear Fields</button>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+
+    <!-- Result -->
+    <div class="result-area">
+      <div class="result-idle" id="result-idle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7L12 2z"/>
+        </svg>
+        <div>Fill in transaction details and run analysis</div>
+      </div>
+
+      <div class="result-card" id="result-card">
+        <div class="verdict">
+          <div class="verdict-badge" id="v-badge">—</div>
+          <div class="verdict-meta">
+            <div class="verdict-prob" id="v-prob">—</div>
+            <div class="verdict-desc">fraud probability score</div>
+          </div>
+        </div>
+
+        <div class="risk-bar-wrap">
+          <div class="risk-bar-label">
+            <span>LOW RISK</span><span>THRESHOLD <span id="v-threshold">20%</span></span><span>HIGH RISK</span>
+          </div>
+          <div class="risk-bar-track">
+            <div class="risk-bar-fill" id="risk-fill" style="width:0%"></div>
+          </div>
+          <div class="risk-bar-cursor">
+            <div id="risk-cursor" style="position:absolute;left:0%;height:12px;width:12px;top:-3px;border-radius:50%;background:#fff;border:2px solid var(--bg);transform:translateX(-50%);transition:left .6s cubic-bezier(.34,1.56,.64,1);box-shadow:0 0 6px rgba(255,255,255,.4)"></div>
+          </div>
+        </div>
+
+        <div class="meta-row">
+          <div class="meta-item">
+            <div class="meta-item-label">Risk Level</div>
+            <div class="meta-item-val" id="v-risk">—</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">Raw Score</div>
+            <div class="meta-item-val" id="v-raw">—</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">Amount</div>
+            <div class="meta-item-val" id="v-amount">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="history-area">
+      <div class="history-header">
+        Session History
+        <span class="history-count" id="h-count">0</span>
+      </div>
+      <div id="history-list">
+        <div class="history-empty">No predictions yet this session</div>
+      </div>
+    </div>
+
+  </div><!-- /right-panel -->
+</div><!-- /shell -->
+
+<script>
+const FIELDS = ['Time','Amount','V1','V2','V3','V4','V5','V6','V7','V8','V9','V10',
+  'V11','V12','V13','V14','V15','V16','V17','V18','V19','V20','V21','V22',
+  'V23','V24','V25','V26','V27','V28'];
+
+// ── Clock ──────────────────────────────────────────────────────────────────────
+function tickClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB');
+}
+tickClock(); setInterval(tickClock, 1000);
+
+// ── Health check ───────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch('/health');
+    const d = await r.json();
+    const online = d.model_loaded;
+    document.getElementById('status-dot').className  = 'dot ' + (online ? 'online' : 'offline');
+    document.getElementById('status-text').textContent = online ? 'model online' : 'model error';
+    if (d.threshold !== undefined) {
+      document.getElementById('v-threshold').textContent = (d.threshold * 100) + '%';
+    }
+  } catch {
+    document.getElementById('status-dot').className  = 'dot offline';
+    document.getElementById('status-text').textContent = 'api offline';
+  }
+}
+checkHealth();
+
+// ── Stats ──────────────────────────────────────────────────────────────────────
+let stats = { total: 0, fraud: 0, safe: 0 };
+
+function updateStats(isFraud) {
+  stats.total++;
+  isFraud ? stats.fraud++ : stats.safe++;
+  document.getElementById('sv-total').textContent = stats.total;
+  document.getElementById('sv-fraud').textContent = stats.fraud;
+  document.getElementById('sv-safe').textContent  = stats.safe;
+  document.getElementById('sv-rate').textContent  = (stats.fraud / stats.total * 100).toFixed(1) + '%';
+  ['stat-total','stat-fraud','stat-safe','stat-rate'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.add('updated');
+    setTimeout(() => el.classList.remove('updated'), 800);
+  });
+}
+
+// ── Prediction ─────────────────────────────────────────────────────────────────
+async function runPrediction() {
+  const btn = document.getElementById('predict-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> &nbsp;Analyzing...';
+
+  const body = {};
+  FIELDS.forEach(f => {
+    const val = document.getElementById('f-' + f).value;
+    body[f] = val === '' ? 0 : parseFloat(val);
+  });
+
+  try {
+    const res  = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || res.statusText);
+    }
+    const data = await res.json();
+    showResult(data, body.Amount);
+    addHistory(data, body.Amount);
+    updateStats(data.fraud);
+  } catch (e) {
+    alert('Prediction failed: ' + e.message);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '▶ &nbsp;Run Analysis';
+}
+
+function showResult(data, amount) {
+  const cls = data.fraud ? 'fraud' : 'safe';
+  document.getElementById('result-idle').style.display = 'none';
+  const card = document.getElementById('result-card');
+  card.className = 'result-card show';
+
+  document.getElementById('v-badge').textContent  = data.label;
+  document.getElementById('v-badge').className    = 'verdict-badge ' + cls;
+  document.getElementById('v-prob').textContent   = data.percent.toFixed(2) + '%';
+  document.getElementById('v-prob').className     = 'verdict-prob ' + cls;
+  document.getElementById('v-risk').textContent   = data.risk_level;
+  document.getElementById('v-risk').style.color   = data.fraud ? 'var(--danger)' : 'var(--safe)';
+  document.getElementById('v-raw').textContent    = data.probability.toFixed(6);
+  document.getElementById('v-amount').textContent = '$' + (amount || 0).toFixed(2);
+
+  // risk bar
+  const pct = Math.min(data.percent, 100);
+  document.getElementById('risk-fill').style.width = pct + '%';
+  document.getElementById('risk-cursor').style.left = pct + '%';
+}
+
+// ── History ────────────────────────────────────────────────────────────────────
+let history = [];
+
+function addHistory(data, amount) {
+  const cls = data.fraud ? 'fraud' : 'safe';
+  history.unshift({ data, amount, time: new Date().toLocaleTimeString('en-GB') });
+  document.getElementById('h-count').textContent = history.length;
+  document.getElementById('history-list').innerHTML = history.map((h, i) => `
+    <div class="h-item ${h.data.fraud ? 'fraud' : 'safe'}">
+      <span class="h-badge ${h.data.fraud ? 'fraud' : 'safe'}">${h.data.label}</span>
+      <span class="h-prob ${h.data.fraud ? 'fraud' : 'safe'}">${h.data.percent.toFixed(1)}%</span>
+      <span class="h-amount">$${(h.amount||0).toFixed(2)}</span>
+      <span class="h-time">${h.time}</span>
+    </div>
+  `).join('');
+}
+
+// ── Clear ──────────────────────────────────────────────────────────────────────
+function clearForm() {
+  FIELDS.forEach(f => document.getElementById('f-' + f).value = '');
+  document.getElementById('csv-input').value = '';
+  document.getElementById('csv-status').className = 'csv-status';
+  document.getElementById('result-idle').style.display = '';
+  document.getElementById('result-card').className = 'result-card';
+}
+
+// ── CSV Paste → Fill Fields ────────────────────────────────────────────────────
+// creditcard.csv column order: Time, V1-V28, Amount, Class
+const CSV_COL_ORDER = ['Time','V1','V2','V3','V4','V5','V6','V7','V8','V9','V10',
+  'V11','V12','V13','V14','V15','V16','V17','V18','V19','V20','V21','V22',
+  'V23','V24','V25','V26','V27','V28','Amount','Class'];
+
+function fillFromCSV() {
+  const raw    = document.getElementById('csv-input').value.trim();
+  const status = document.getElementById('csv-status');
+  status.className = 'csv-status';
+
+  if (!raw) {
+    status.className = 'csv-status error';
+    status.textContent = '✗  Paste a CSV row first';
+    return;
+  }
+
+  // Strip surrounding quotes if copied with header row accidentally
+  const line = raw.split('\n').find(l => l.trim() && !/^[a-zA-Z]/.test(l.trim()));
+  if (!line) {
+    status.className = 'csv-status error';
+    status.textContent = '✗  No numeric row found — make sure you paste a data row, not the header';
+    return;
+  }
+
+  const values = line.split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+
+  // Accept both 31 cols (with Class) and 30 cols (without Class)
+  if (values.length < 30 || values.length > 32) {
+    status.className = 'csv-status error';
+    status.textContent = `✗  Expected 30–31 values, got ${values.length}. Check your CSV row.`;
+    return;
+  }
+
+  // Map by CSV column order
+  const colCount = values.length;
+  CSV_COL_ORDER.slice(0, colCount).forEach((col, i) => {
+    if (col === 'Class') return;               // skip label column
+    const el = document.getElementById('f-' + col);
+    if (el) el.value = parseFloat(values[i]) || 0;
+  });
+
+  status.className = 'csv-status ok';
+  status.textContent = `✓  ${Math.min(colCount, 30)} fields filled — ready to run analysis`;
+}
+
+// Also support pasting directly into the textarea with Enter key
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('csv-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fillFromCSV(); }
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+pandas
+numpy
+scikit-learn
+xgboost
+imbalanced-learn
+mlflow
+matplotlib
+seaborn
+shap
+mlflow
+fastapi
+uvicorn
+python-multipart
