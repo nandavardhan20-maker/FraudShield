@@ -85,6 +85,9 @@ MLflow is used to log parameters, metrics, and model artifacts for reproducibili
 ```bash
 mlflow ui
 ```
+
+## Example MLFlow
+![MLflow Dashboard](assets/Screenshot%20from%202026-04-12%2023-05-37.png)
 ## Model Approach
 
 - Why XGBoost: strong, practical performance on tabular data and robust handling of heterogeneous features.
