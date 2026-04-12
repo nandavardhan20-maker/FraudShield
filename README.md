@@ -6,6 +6,8 @@
 
 An end-to-end machine learning system for real-time credit card fraud detection, built with XGBoost, FastAPI, and an interactive dashboard. Designed to handle highly imbalanced data and simulate real-world fraud detection scenarios.
 
+**Live Demo:** https://credit-card-fraud-detection-bzak.onrender.com/
+
 ## Problem Statement
 
 Detect fraudulent credit card transactions from highly imbalanced tabular data. The goal is to prioritize recall (catch frauds) while keeping precision reasonable, and to provide a lightweight REST API + UI for demonstration.
