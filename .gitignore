@@ -133,8 +133,6 @@ data/*
 # MLflow runs & artifacts
 mlruns/
 
-# Model artifacts (optional: uncomment if you don't want to version models)
-models/
 
 # Notebook checkpoints and outputs
 output/
