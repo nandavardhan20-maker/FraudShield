@@ -172,7 +172,7 @@ curl http://localhost:8000/health
 
 ## Author
 
-Akhilesh Kovelakuntla  
-3rd Year Computer Science Student  
-Interested in AI/ML, MLOps, and building real-world intelligent systems.
+    Akhilesh Kovelakuntla  
+    3rd Year Computer Science Student  
+    Interested in AI/ML, MLOps, and building real-world intelligent systems.
 ---
