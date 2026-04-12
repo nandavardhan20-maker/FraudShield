@@ -119,7 +119,7 @@ The model performs strongly despite extreme class imbalance, achieving high prec
 1. Clone the repo:
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Akhilesh0605/Credit-card-fraud-detection.git
 cd fraud-detection-mlops
 ```
 
