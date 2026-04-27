@@ -121,8 +121,8 @@ The model performs strongly despite extreme class imbalance, achieving high prec
 1. Clone the repo:
 
 ```bash
-git clone https://github.com/Akhilesh0605/Credit-card-fraud-detection.git
-cd fraud-detection-mlops
+git clone https://github.com/nandavardhan20-maker/FraudShield.git
+cd FraudSheild
 ```
 
 2. Create and activate a virtual environment:
