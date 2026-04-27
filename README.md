@@ -177,7 +177,6 @@ curl http://localhost:8000/health
 
 ## Author
 
-    Akhilesh Kovelakuntla  
+    Nanda Vardhan Mangali  
     3rd Year Computer Science Student  
-    Interested in AI/ML, MLOps, and building real-world intelligent systems.
 ---
